@@ -1,0 +1,26 @@
+version: 1
+nodes:
+  - name: edge-01
+    driver: shoes
+    inbounds:
+      - protocol: socks5
+        port: 1080
+        tag: local-app
+    outbounds:
+      - tag: exit-http
+        protocol: http
+        host: 127.0.0.1
+        port: 8080
+    routes:
+      - inbound: local-app
+        outbound: exit-http
+  - name: edge-02
+    driver: sing-box
+    inbounds:
+      - protocol: http
+        port: 8080
+  - name: edge-03
+    driver: xray
+    inbounds:
+      - protocol: socks5
+        port: 1080

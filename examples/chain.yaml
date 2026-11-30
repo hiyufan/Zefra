@@ -1,0 +1,14 @@
+version: 1
+nodes:
+  - name: entry
+    driver: shoes
+  - name: relay
+    driver: sing-box
+  - name: exit
+    driver: xray
+chains:
+  - name: office
+    hops:
+      - {node: entry, protocol: http, listen: 127.0.0.1, port: 18080}
+      - {node: relay, protocol: socks5, listen: 10.74.1.2, port: 11080}
+      - {node: exit, protocol: http, listen: 10.74.2.2, port: 18080}

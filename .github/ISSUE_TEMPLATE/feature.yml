@@ -1,0 +1,11 @@
+name: 功能建议
+description: 描述你在管理节点时想完成的一件事
+title: "[建议] "
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: 你想完成什么？
+      description: 说说现在怎么操作，哪一步最费事，以及你希望它怎样工作。
+    validations:
+      required: true

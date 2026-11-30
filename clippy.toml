@@ -1,0 +1,3 @@
+too-many-lines-threshold = 80
+excessive-nesting-threshold = 5
+cognitive-complexity-threshold = 20

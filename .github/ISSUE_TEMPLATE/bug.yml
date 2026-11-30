@@ -1,0 +1,23 @@
+name: 问题反馈
+description: 安装、接入或使用面板时遇到了问题
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Zefra 版本
+      description: 填写 zefra --version 的输出或所用提交。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 怎样重现？
+      description: 写下操作步骤、预期结果和实际结果。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 相关环境或报错
+      description: 涉及节点时请注明系统、架构和代理内核。粘贴日志前请删除密码、令牌、私钥和私人订阅链接。

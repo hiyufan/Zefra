@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zefra · 工作台</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="mark" viewBox="0 0 32 32">
+          <path fill="currentColor" stroke="none" d="M7 4h23l-4 6-14 12h14l-4 6H2l3-6L19 10H3z" />
+        </symbol>
+        <symbol id="home" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="7" rx="1.4" />
+          <rect x="14" y="3" width="7" height="7" rx="1.4" />
+          <rect x="3" y="14" width="7" height="7" rx="1.4" />
+          <rect x="14" y="14" width="7" height="7" rx="1.4" />
+        </symbol>
+        <symbol id="server" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="7" rx="2" />
+          <rect x="3" y="14" width="18" height="7" rx="2" />
+          <path d="M7 6.5h.1M7 17.5h.1M15 6.5h2M15 17.5h2" />
+        </symbol>
+        <symbol id="sliders" viewBox="0 0 24 24">
+          <path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h2m4 0h12" />
+          <circle cx="11" cy="6" r="2" />
+          <circle cx="17" cy="12" r="2" />
+          <circle cx="7" cy="18" r="2" />
+        </symbol>
+        <symbol id="check" viewBox="0 0 24 24">
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <path d="m8 12 3 3 5-6" />
+        </symbol>
+        <symbol id="term" viewBox="0 0 24 24">
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="m6 9 3 3-3 3m6 0h4" />
+        </symbol>
+        <symbol id="file" viewBox="0 0 24 24">
+          <path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h6" />
+        </symbol>
+        <symbol id="layers" viewBox="0 0 24 24">
+          <path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" />
+        </symbol>
+        <symbol id="chip" viewBox="0 0 24 24">
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+          <path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4" />
+        </symbol>
+        <symbol id="upload" viewBox="0 0 24 24">
+          <path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" /></symbol>
+      </defs>
+    </svg>
+    <aside class="rail">
+      <a class="brand" href="/" aria-label="Zefra 工作台"
+        ><svg><use href="#mark" /></svg>Zefra</a
+      >
+      <nav aria-label="主导航">
+        <a href="/"
+          ><svg><use href="#home" /></svg>工作台</a
+        >
+        <a href="/nodes"
+          ><svg><use href="#server" /></svg>节点清单</a
+        >
+        <a href="/inbounds"
+          ><svg><use href="#server" /></svg>入站</a
+        >
+        <a href="/outbounds"
+          ><svg><use href="#arrow" /></svg>出站</a
+        >
+        <a href="/routes"
+          ><svg><use href="#sliders" /></svg>路由</a
+        >
+        <a href="/chains"><svg><use href="#layers" /></svg>多机链路</a>
+        <a href="/fleet"
+          ><svg><use href="#check" /></svg>部署核对</a
+        >
+        <a href="/backups"><svg><use href="#file" /></svg>备份与恢复</a>
+        <a href="/updates"><svg><use href="#chip" /></svg>面板更新</a>
+      </nav>
+      <div class="rail-foot">
+        <svg><use href="#term" /></svg>本地控制面
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <span>控制面 <i>/</i> <b id="crumb"></b></span
+        ><span class="filetag"
+          ><svg><use href="#file" /></svg><span id="filename"></span
+        ></span>
+      </header>
+      <main>
+        <header class="pagehead">
+          <div>
+            <h1 id="heading"></h1>
+            <p id="context"></p>
+          </div>
+          <div class="actions" id="actions"></div>
+        </header>
+        <p id="notice" role="status" hidden></p>
+        <section id="onboarding" class="scene-panel" hidden>
+          <h2>创建工作区</h2>
+          <p>当前显示仓库示例。可接入自己的机器，或从已有清单开始。</p>
+          <div class="actions"><a class="button primary" href="/nodes?setup=ssh">接入第一台机器</a><button id="first-import">导入清单</button><button id="view-example">查看示例</button></div>
+        </section>
+        <section id="backups" class="backup-grid" hidden>
+          <section class="scene-panel">
+            <h2>下载工作区</h2>
+            <p id="backup-current" class="hint">正在读取工作区…</p>
+            <button type="button" id="backup-download" class="primary" disabled>下载备份</button>
+          </section>
+          <section class="scene-panel">
+            <h2>从备份恢复</h2>
+            <p class="hint">选择 Zefra 工作区 JSON，核对线路和 SSH 主机指纹后替换当前工作区。</p>
+            <button type="button" id="backup-choose" disabled>选择备份文件</button>
+            <input type="file" id="backup-file" accept=".json,application/json" hidden />
+          </section>
+        </section>
+        <section id="panel-updates" class="card" hidden>
+          <p>当前版本 <strong id="installed-version">读取中…</strong></p>
+          <p><a href="https://github.com/hiyufan/Zefra/releases" target="_blank" rel="noreferrer">GitHub 稳定版发布记录 ↗</a></p>
+          <button type="button" id="check-update">检查更新</button>
+          <p id="update-status" role="status"></p>
+          <form id="apply-update" hidden>
+            <label>更新管理口令<input id="update-token" type="password" autocomplete="off" required /></label>
+            <button class="primary" type="submit">更新并重启面板</button>
+          </form>
+        </section>
+        <section id="overview" hidden>
+          <section class="scene-panel">
+            <h2>场景模板</h2>
+            <div class="scene-grid" id="scene-tiles">
+              <button type="button" data-strategy="backup" aria-pressed="true"><svg><use href="#layers"/></svg><span><strong>备用入口</strong><small>主入口不可用时切换线路</small></span></button>
+              <button type="button" data-strategy="latency" aria-pressed="false"><svg><use href="#sliders"/></svg><span><strong>晚高峰选路</strong><small>由客户端定时比较延迟</small></span></button>
+              <a class="scene-link" href="/chains?new=1"><svg><use href="#arrow"/></svg><span><strong>落地中转</strong><small>指定入口、中转和出口的顺序</small></span></a>
+            </div>
+          </section>
+          <section class="topology scene-map">
+            <div class="topology-heading"><h2>流量拓扑</h2><select id="map-path" aria-label="查看线路"></select></div>
+            <ol id="map-hops"></ol>
+            <footer><span>节点状态取自最近导入的报告</span><a href="/fleet">部署核对 →</a></footer>
+          </section>
+          <section class="scene-panel" id="client-panel">
+            <h2>客户端配置</h2>
+            <details class="quick-client">
+              <summary>一键配置入口</summary>
+              <form id="quick-client-form">
+                <div><label for="quick-protocol">连接协议</label><select id="quick-protocol"><option value="socks5">SOCKS5</option><option value="http">HTTP CONNECT</option><option value="https">HTTPS（外部 TLS）</option></select></div>
+                <div><label for="quick-inbound">兼容入站</label><select id="quick-inbound"></select></div>
+                <label>入口地址<input id="quick-host" required placeholder="域名或 IP" /></label>
+                <label>客户端端口<input id="quick-port" type="number" min="1" max="65535" required /></label>
+                <section id="quick-https" hidden>
+                  <button type="button" id="quick-rank">比较候选 SNI 域名</button>
+                  <p class="hint">从控制机测量 DNS、TCP 到 TLS 就绪的总耗时，取三次中位数。域名需已接入同一个 HTTPS 代理入口。</p>
+                  <div id="quick-picks" hidden><label for="quick-result">实测结果</label><select id="quick-result"></select></div>
+                </section>
+                <div><button class="primary" id="quick-apply" type="submit">仅使用此入口</button></div>
+                <output id="quick-status" role="status"></output>
+              </form>
+              <section class="domain-benchmark" aria-labelledby="domain-heading">
+                <h3 id="domain-heading">常见域名测速</h3>
+                <p class="hint">从控制机对比公共网站的 TLS 1.3 建连延迟。要查看节点的线路表现，在该节点运行 <code>zefra rank-sni</code>。</p>
+                <button type="button" id="domain-test">测试常见域名</button>
+                <output id="domain-status" role="status"></output>
+                <button type="button" id="domain-copy" hidden>复制推荐域名</button>
+                <div id="domain-table" class="table-wrap" hidden>
+                  <table><thead><tr><th>域名</th><th>中位耗时</th><th>极差</th><th>HTTP</th></tr></thead>
+                    <tbody id="domain-rows"></tbody></table>
+                </div>
+              </section>
+            </details>
+            <div class="client-grid">
+              <section><h3>选择入口</h3><div id="client-entries"></div></section>
+              <section class="client-output"><label>客户端<select id="client-format"><option value="mihomo">Mihomo · YAML</option><option value="sing-box">sing-box · JSON</option><option value="shadowrocket">Shadowrocket · CONF</option></select></label>
+                <p class="hint" id="client-policy"></p>
+                <button class="primary" id="client-download">下载配置</button>
+                <details><summary>发布订阅</summary><p class="hint">下载发布文件，交给提供订阅的 Zefra 服务。</p><button id="profile-download">下载发布文件</button><code>zefra serve 8787 --subscriptions profile.json</code><a id="feed-link" hidden>打开服务端订阅</a></details>
+                <p role="status" id="client-message"></p>
+              </section>
+            </div>
+          </section>
+          <details class="scene-panel checks"><summary>部署前检查</summary>
+            <div class="check-grid">
+            <section><h3>端口冲突</h3><p class="hint">在运行面板的机器上试绑定所选节点的监听地址。</p><label>待检查节点<select id="port-node"></select></label><button id="check-ports">检查端口</button><output id="port-results"></output></section>
+            <form id="sni-form"><h3>SNI 与证书</h3><p class="hint">检查面板本机 TLS 入口，验证证书链及域名。</p><label>证书域名<input id="sni-name" required placeholder="gateway.example.com"/></label><label>本机 TLS 端口<input id="sni-port" type="number" required min="1" max="65535" value="443"/></label><button>验证 SNI</button><output id="sni-result"></output></form>
+            </div>
+          </details>
+        </section>
+        <section id="inventory" hidden>
+          <div class="section-heading">
+            <h2>节点清单</h2>
+            <a href="/nodes" id="all-nodes"
+              >查看全部 <svg><use href="#arrow" /></svg
+            ></a>
+          </div>
+          <div id="filters" class="filters" hidden>
+            <label>搜索节点<input id="search" type="search" placeholder="按节点名称搜索" /></label
+            ><label
+              >内核<select id="core-filter">
+                <option value="">全部内核</option>
+                <option>Shoes</option>
+                <option>Xray</option>
+                <option>sing-box</option>
+              </select></label
+            >
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>节点名称</th>
+                  <th>内核</th>
+                  <th>入站</th>
+                  <th>磁盘配置</th>
+                  <th><span class="sr">操作</span></th>
+                </tr>
+              </thead>
+              <tbody id="node-rows"></tbody>
+            </table>
+          </div>
+          <p id="no-match" hidden>没有符合条件的节点。</p>
+        </section>
+        <section id="chains" hidden>
+          <div id="chain-list"></div>
+          <form id="chain-form" class="card" hidden>
+            <h2 id="chain-form-title">新建链路</h2>
+            <label>链路名称<input id="chain-name" required placeholder="例如：办公网出口" /></label>
+            <p class="hint">每台机器会新增一个专用入站。跳间代理无认证，中转和落地请填写前一台机器能访问的受控内网或隧道地址。</p>
+            <div id="chain-hops"></div>
+            <div class="actions"><button type="button" id="chain-add">添加一跳</button></div>
+            <p id="chain-error" role="alert"></p>
+            <div class="actions"><button type="button" id="chain-cancel">取消</button><button class="primary">预演链路</button></div>
+          </form>
+        </section>
+        <section id="review" hidden>
+          <div class="section-heading">
+            <h2>节点核对结果</h2>
+            <span class="hint">端口状态取自报告采集时刻</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>节点 / 内核</th>
+                  <th>期望配置</th>
+                  <th>磁盘配置</th>
+                  <th>TCP 端口</th>
+                  <th>采集时间</th>
+                </tr>
+              </thead>
+              <tbody id="report-rows"></tbody>
+            </table>
+          </div>
+          <details class="guide">
+            <summary>怎样生成节点报告？</summary>
+            <p>
+              在目标节点运行以下命令，再导入生成的 JSON 文件。将节点名称和配置路径替换为实际值。
+            </p>
+            <code>zefra inspect fleet.yaml NODE CONFIG &gt; report.json</code>
+          </details>
+        </section>
+        <section id="resource" hidden>
+          <div class="resource-bar">
+            <label>当前节点<select id="resource-node"></select></label
+            ><a id="node-config">查看节点配置 →</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr id="resource-head"></tr>
+              </thead>
+              <tbody id="resource-rows"></tbody>
+            </table>
+          </div>
+          <p id="resource-note" class="hint"></p>
+          <dialog id="resource-dialog" aria-labelledby="dialog-title">
+            <form id="resource-form">
+              <h2 id="dialog-title"></h2>
+              <div id="resource-fields"></div>
+              <p id="resource-error" role="alert"></p>
+              <div class="actions">
+                <button type="button" id="cancel-resource">取消</button
+                ><button class="primary" id="submit-resource">保存</button>
+              </div>
+            </form>
+          </dialog>
+        </section>
+        <section id="studio" hidden>
+          <div class="target-picker">
+            <label>编辑目标<select id="target-node"></select></label>
+          </div>
+          <div class="studio-grid">
+            <form class="card" id="editor-form">
+              <h2>节点配置</h2>
+              <label>节点名称<input id="nodeName" required /></label>
+              <label
+                >运行内核<select id="driver">
+                  <option value="shoes">Shoes</option>
+                  <option value="sing-box">sing-box</option>
+                  <option value="xray">Xray</option>
+                </select></label
+              >
+              <p id="node-inbound-summary" class="hint"></p>
+              <button class="primary" id="save" disabled>预演变更</button>
+            </form>
+            <section class="card preview">
+              <div class="section-heading">
+                <h2>配置预览</h2>
+                <code id="artifact-name"></code>
+              </div>
+              <div class="tabs" aria-label="预览格式">
+                <button id="tab-native" aria-pressed="true">原生配置</button
+                ><button id="tab-yaml" aria-pressed="false">节点声明</button>
+              </div>
+              <pre id="code" tabindex="0"></pre>
+              <div class="actions">
+                <button id="manifest" disabled>导出节点声明</button
+                ><button id="native" disabled>下载原生配置</button>
+              </div>
+            </section>
+          </div>
+        </section>
+        <input type="file" id="import-manifest" accept=".yaml,.yml,.json" hidden /><input
+          type="file"
+          id="import-reports"
+          accept=".json"
+          multiple
+          hidden
+        />
+      </main>
+    </div>
+    <dialog id="ssh-dialog" aria-labelledby="ssh-title">
+      <form id="ssh-form">
+        <h2 id="ssh-title">SSH 接入机器</h2>
+        <p class="hint" id="ssh-intro"></p>
+        <fieldset id="ssh-fields">
+          <label id="ssh-core-label">选装代理内核<select id="ssh-core"><option value="shoes">Shoes（默认）</option><option value="">仅节点工具</option><option value="xray">Xray</option><option value="sing-box">sing-box</option></select></label>
+          <label>SSH 目标<input id="ssh-target" required placeholder="deploy@10.0.0.12 或 SSH 别名" autocomplete="off" /></label>
+          <div class="ssh-pair"><label>SSH 端口<input id="ssh-port" type="number" min="1" max="65535" placeholder="使用 SSH 配置" /></label>
+          <label>节点名称<input id="ssh-name" placeholder="默认使用主机地址" /></label></div>
+          <label>登录方式<select id="ssh-auth"><option value="password">SSH 密码</option><option value="key">SSH 密钥 / 1Password Agent</option></select></label>
+          <small id="ssh-auth-hint" hidden>在控制机设置 ZEFRA_SSH_CONTROL_TOKEN 可启用密钥登录。</small>
+          <label id="ssh-password-label">SSH 密码<input id="ssh-password" type="password" autocomplete="off" /></label>
+          <label id="ssh-token-label" hidden>面板 SSH 管理口令<input id="ssh-token" type="password" autocomplete="off" /></label>
+        </fieldset>
+        <p id="ssh-feedback" role="status"></p>
+        <div class="actions"><button id="ssh-cancel" type="button">取消</button><button id="ssh-submit" class="primary">安装并接入</button></div>
+      </form>
+    </dialog>
+    <dialog id="publish-dialog" aria-labelledby="publish-title">
+      <form id="publish-form">
+        <h2 id="publish-title" tabindex="-1" autofocus>发布链路</h2>
+        <p>将发布每台节点的整份配置。全部预检后，从落地向入口切换服务，并通过入口代理访问落地机的临时验证端口。失败时尝试恢复已切换的节点。</p>
+        <h3>防火墙与安全组</h3>
+        <p class="hint">面板不会自动开放端口。按实际来源核对入站规则；外部入口还需从客户端网络验证。</p>
+        <ul id="publish-ports"></ul>
+        <div id="publish-logins"></div>
+        <label id="publish-token-label" hidden>SSH 管理口令<input id="publish-token" type="password" autocomplete="off" /></label>
+        <pre id="publish-result" role="status"></pre>
+        <div class="actions"><button type="button" id="publish-close">关闭</button><button id="publish-restore" hidden>恢复本次发布前的版本</button><button class="primary" id="publish-start">发布并验证</button></div>
+      </form>
+    </dialog>
+    <dialog id="change-plan" aria-labelledby="plan-heading">
+      <header><h2 id="plan-heading" tabindex="-1" autofocus>变更预演</h2><p id="plan-context" class="hint"></p></header>
+      <p id="plan-counts"></p>
+      <div id="plan-nodes"></div>
+      <form method="dialog" class="actions">
+        <button value="cancel">返回</button><button id="plan-save" class="primary" value="save">保存到清单</button>
+      </form>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
