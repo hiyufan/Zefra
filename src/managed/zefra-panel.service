@@ -1,0 +1,15 @@
+[Unit]
+Description=Zefra web panel
+
+[Service]
+Type=notify
+Environment=ZEFRA_PANEL_SERVICE=1
+Environment=ZEFRA_PANEL_PORT=8787
+ExecStart="%h/.local/share/zefra/bin/zefra" serve ${ZEFRA_PANEL_PORT}
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=20
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -131,18 +131,35 @@ async fn serve(port: u16, subscription: Option<std::path::PathBuf>) -> Result<()
             public_host,
             access::enforce,
         ));
-    eprintln!("Zefra http://{panel_address}");
     #[cfg(target_os = "linux")]
-    return update::serve(listener, routes, restart).await;
+    {
+        let server = update::serve(listener, routes, restart);
+        tokio::pin!(server);
+        tokio::select! {
+            ready = managed::check_frontend(panel_address, PANEL_HTML) => {
+                if let Err(error) = ready {
+                    return update::recover_startup(&env::args().skip(1).collect::<Vec<_>>(), error);
+                }
+            },
+            result = &mut server => return result,
+        }
+        eprintln!("Zefra http://{panel_address}");
+        server.await
+    }
     #[cfg(not(target_os = "linux"))]
-    axum::serve(listener, routes)
-        .await
-        .map_err(|e| e.to_string())
+    {
+        eprintln!("Zefra http://{panel_address}");
+        axum::serve(listener, routes)
+            .await
+            .map_err(|e| e.to_string())
+    }
 }
+
+const PANEL_HTML: &str = include_str!("../web/index.html");
 
 fn ui_routes() -> Router {
     async fn panel() -> Html<&'static str> {
-        Html(include_str!("../web/index.html"))
+        Html(PANEL_HTML)
     }
     Router::new()
         .route(
@@ -173,7 +190,16 @@ fn ui_routes() -> Router {
         .route("/chains.js", javascript(include_str!("../web/chains.js")))
         .route("/import.js", javascript(include_str!("../web/import.js")))
         .route("/network.js", javascript(include_str!("../web/network.js")))
-        .route("/fleet", get(panel))
+        .route("/clients", get(panel))
+        .route("/diagnostics", get(panel))
+        .route(
+            "/diagnostics.js",
+            javascript(include_str!("../web/diagnostics.js")),
+        )
+        .route(
+            "/fleet",
+            get(|| async { axum::response::Redirect::permanent("/diagnostics#review") }),
+        )
         .route("/changes.js", javascript(include_str!("../web/changes.js")))
         .route(
             "/example.yaml",
@@ -273,7 +299,7 @@ fn check_listeners(node: &Node, check_bind: bool) -> Result<(), String> {
     Ok(())
 }
 
-const USAGE: &str = "zefra --version\nzefra install [--cores shoes,xray,sing-box|none]\nzefra serve [PORT] [--subscriptions PROFILE.json]\nzefra check-profile PROFILE.json\nzefra check-sni DOMAIN LOCAL_PORT\nzefra rank-sni [DOMAINS.txt [PORT]]\nzefra plan BEFORE.yaml AFTER.yaml\nzefra render FLEET.yaml NODE\nzefra check-ports FLEET.yaml NODE\nzefra health FLEET.yaml NODE\nzefra apply FLEET.yaml NODE OUTPUT\nzefra stage FLEET.yaml NODE OUTPUT\nzefra inspect FLEET.yaml NODE OUTPUT";
+const USAGE: &str = "zefra                  首次安装 / 管理网页面板\nzefra start | stop | restart | status | logs\nzefra uninstall [--yes]\nzefra --version\nzefra install [--cores shoes,xray,sing-box|none]\nzefra serve [PORT] [--subscriptions PROFILE.json]\nzefra check-profile PROFILE.json\nzefra check-sni DOMAIN LOCAL_PORT\nzefra rank-sni [DOMAINS.txt [PORT]]\nzefra plan BEFORE.yaml AFTER.yaml\nzefra render FLEET.yaml NODE\nzefra check-ports FLEET.yaml NODE\nzefra health FLEET.yaml NODE\nzefra apply FLEET.yaml NODE OUTPUT\nzefra stage FLEET.yaml NODE OUTPUT\nzefra inspect FLEET.yaml NODE OUTPUT";
 
 async fn run(args: &[String]) -> Result<(), String> {
     #[cfg(target_os = "linux")]

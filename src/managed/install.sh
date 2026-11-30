@@ -71,5 +71,5 @@ if [ "$mode" = panel ]; then
         install -m 700 "$source_exe" "$tmp/zefra"
         mv -fT "$tmp/zefra" "$dir/zefra"
     fi
-    printf '启动面板：%s/zefra serve\n' "$dir"
+    printf '已安装面板：%s/zefra\n' "$dir"
 fi

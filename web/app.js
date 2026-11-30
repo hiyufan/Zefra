@@ -2,7 +2,8 @@ import { publishDialog } from "./publish.js";
 import { openBackups } from "./backups.js";
 import { openUpdates } from "./updates.js";
 import { importManifest } from "./import.js";
-import { openWorkbench } from "./scenes.js";
+import { openDiagnostics } from "./diagnostics.js";
+import { openSubscriptions } from "./scenes.js";
 import { machineDialog } from "./machines.js";
 import { manageChains } from "./chains.js";
 import { confirmPlan } from "./changes.js";
@@ -10,18 +11,18 @@ import { openEditor } from "./editor.js";
 
 import { manageNetwork } from "./network.js";
 const pages = {
-  "/": "工作台",
   "/nodes": "节点清单",
   "/editor": "节点配置",
   "/inbounds": "入站",
   "/outbounds": "出站",
   "/routes": "路由",
   "/chains": "多机链路",
-  "/fleet": "部署核对",
+  "/clients": "客户端订阅",
+  "/diagnostics": "网络诊断",
   "/backups": "备份与恢复",
   "/updates": "面板更新",
 };
-const path = location.pathname;
+const path = location.pathname === "/" ? "/nodes" : location.pathname;
 const legacyWorkspaceKey = "zefra.workspace.v1";
 const legacyDraftKey = "zefra.client-draft.v1";
 const driverNames = { shoes: "Shoes", xray: "Xray", "sing-box": "sing-box" };
@@ -180,13 +181,9 @@ function pill(text, tone) {
 function renderInventory() {
   const filter = $("search").value.trim().toLowerCase(),
     driver = $("core-filter").value;
-  const visible =
-    path === "/"
-      ? nodes.slice(0, 5)
-      : nodes.filter(
-          (n) =>
-            n.node.toLowerCase().includes(filter) && (!driver || driverNames[n.driver] === driver),
-        );
+  const visible = nodes.filter(n =>
+    n.node.toLowerCase().includes(filter) && (!driver || driverNames[n.driver] === driver)
+  );
   $("node-rows").replaceChildren();
   for (const n of visible) {
     const row = $("node-rows").insertRow();
@@ -196,23 +193,21 @@ function renderInventory() {
       row,
       n.inbounds.map((i) => i.protocol.toUpperCase() + " · " + i.port).join(" / "),
     ).className = "mono";
-    addCell(row, pill(...diskStatus(n)));
+    const binding = workspace.machines?.find(m => m.node === n.node);
+    addCell(row, binding ? pill("已绑定", "ok") : pill("未接入", "neutral"));
     const link = currentLink("编辑", nodeUrl(n.node), "action-link");
     link.setAttribute("aria-label", "编辑 " + n.node);
     const actions = addCell(row, link);
-    if (path === "/nodes") {
-      const binding = workspace.machines?.find(m => m.node === n.node);
-      const action = element("button", binding ? "检查连接" : "SSH 接入", "link");
-      action.onclick = () => openMachine(n.node, binding, Boolean(binding));
-      actions.append(" ",action);
-      if (binding) {
-        const update = element("button", "更新节点工具", "link");
-        update.onclick = () => openMachine(n.node,binding);
-        actions.append(" ",update);
-        row.cells[0].append(element("small",binding.machine.hostname+" · "+binding.machine.arch+" · Zefra "+binding.machine.version),
-          element("small","最近 SSH 核对 "+new Date(binding.checkedAt).toLocaleString()),
-          element("small","远端内核："+(binding.machine.cores.join("、") || "PATH 中未发现")));
-      }
+    const action = element("button", binding ? "检查连接" : "SSH 接入", "link");
+    action.onclick = () => openMachine(n.node, binding, Boolean(binding));
+    actions.append(" ",action);
+    if (binding) {
+      const update = element("button", "更新节点工具", "link");
+      update.onclick = () => openMachine(n.node,binding);
+      actions.append(" ",update);
+      row.cells[0].append(element("small",binding.machine.hostname+" · "+binding.machine.arch+" · Zefra "+binding.machine.version),
+        element("small","最近 SSH 核对 "+new Date(binding.checkedAt).toLocaleString()),
+        element("small","远端内核："+(binding.machine.cores.join("、") || "PATH 中未发现")));
     }
   }
   $("no-match").hidden = visible.length !== 0;
@@ -308,22 +303,7 @@ async function init() {
       tab + "?" + new URLSearchParams({ node: active });
   }
   const importFleet = () => $("import-manifest").click();
-  if (path === "/") {
-    if (!revision && !sessionStorage.getItem("zefra.view-example")) {
-      $("onboarding").hidden = false;
-      $("first-import").onclick = importFleet;
-      $("view-example").onclick = () => {sessionStorage.setItem("zefra.view-example","1"); $("onboarding").hidden = true;};
-    }
-    $("overview").hidden = $("inventory").hidden = false;
-    pageAction("导入清单", importFleet, false, "upload");
-
-    await openWorkbench({nodes, definition, post, download, clientDraft: workspace.clientDraft, saveDraft});
-    renderInventory();
-  } else if (path === "/nodes") {
-    $("inventory").hidden = $("filters").hidden = false;
-    $("inventory").querySelector(".section-heading").hidden = true;
-    pageAction("导入清单", importFleet, false, "upload");
-    pageAction("导出清单", exportWorkspace);
+  if (path === "/nodes") {
     openMachine = machineDialog({nodes, async save(node, binding, create, selectedCore) {
       const machines = [...(workspace.machines ?? []).filter(m => m.node !== node), {node,...binding}];
       let manifest = workspace.manifest;
@@ -334,7 +314,27 @@ async function init() {
       await commit({...workspace, manifest, machines, source:create && !revision ? "SSH 接入" : workspace.source, edited:create || workspace.edited,
         filename:create ? workspace.filename.replace(/\.json$/i,".yaml") : workspace.filename});
     }});
-    if (new URLSearchParams(location.search).get("setup") === "ssh") openMachine(null,null);
+    const url = new URL(location.href);
+    if (url.searchParams.get("setup") === "ssh") {
+      openMachine(null, null);
+      url.searchParams.delete("setup");
+      history.replaceState(null, "", url);
+    }
+    if (!revision && !sessionStorage.getItem("zefra.view-example")) {
+      $("context").textContent = "尚未接入机器";
+      document.querySelector(".filetag").hidden = true;
+      $("onboarding").hidden = false;
+      $("first-import").onclick = importFleet;
+      $("view-example").onclick = () => {
+        sessionStorage.setItem("zefra.view-example", "1");
+        location.reload();
+      };
+      pageAction("手动新增节点", "/editor?new=1");
+      return;
+    }
+    $("inventory").hidden = false;
+    pageAction("导入清单", importFleet, false, "upload");
+    pageAction("导出清单", exportWorkspace);
     pageAction("新增节点", "/editor?new=1");
     pageAction("SSH 接入机器", () => openMachine(null,null), true);
     $("search").oninput = $("core-filter").onchange = renderInventory;
@@ -342,11 +342,18 @@ async function init() {
   } else if (path === "/chains") {
     $("chains").hidden = false;
     manageChains({ definition, nodes, saveFleet, pageAction, nodeUrl, notify, publishChain: publishDialog({bindings: workspace.machines ?? [], revision}) });
-  } else if (path === "/fleet") {
-    $("review").hidden = false;
-    pageAction("导入清单", importFleet, false, "upload");
-    pageAction("导入节点报告", () => $("import-reports").click(), true, "file");
+  } else if (path === "/clients") {
+    $("subscriptions").hidden = false;
+    await openSubscriptions({nodes, definition, post, download, clientDraft: workspace.clientDraft, saveDraft});
+  } else if (path === "/diagnostics") {
+    $("diagnostics").hidden = false;
+    openDiagnostics(nodes, post);
     renderReview();
+    $("choose-reports").onclick = () => $("import-reports").click();
+    if (location.hash === "#review") {
+      $("review").open = true;
+      $("review").scrollIntoView();
+    }
   } else if (["/inbounds", "/outbounds", "/routes"].includes(path)) {
     const node = nodes.find((n) => n.node === active);
     if (!node) throw new Error("当前清单中没有这个节点，请从节点清单重新选择。");
@@ -388,6 +395,7 @@ $("import-reports").onchange = async (event) => {
       ...workspace,
       reports: [...workspace.reports.filter((r) => !names.has(r.node)), ...incoming],
     });
+    history.replaceState(null, "", "#review");
     location.reload();
   } catch (error) {
     notify(error.message);

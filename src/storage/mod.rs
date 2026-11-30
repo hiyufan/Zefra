@@ -1,5 +1,7 @@
 mod database;
 #[cfg(target_os = "linux")]
+pub(crate) use database::path as database_path;
+#[cfg(target_os = "linux")]
 mod publish;
 
 use crate::{

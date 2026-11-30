@@ -18,6 +18,8 @@ pub(crate) fn install(mode: &str, selection: &str) -> Result<(), String> {
         .ok_or("安装失败，请检查下载、校验和解包工具".into())
 }
 
+mod panel;
+pub(crate) use panel::check_frontend;
 mod proof;
 pub(crate) use proof::{identifier, listen};
 
@@ -163,8 +165,18 @@ pub(crate) fn worker() -> Result<(), String> {
 
 pub(crate) fn command(args: &[String]) -> Option<Result<(), String>> {
     Some(match args {
-        [cmd] if cmd == "install" => install("panel", "default"),
-        [cmd, flag, cores] if cmd == "install" && flag == "--cores" => install("panel", cores),
+        [] => panel::open(),
+        [cmd] if cmd == "install" => panel::setup("default"),
+        [cmd, flag, cores] if cmd == "install" && flag == "--cores" => panel::setup(cores),
+        [cmd]
+            if matches!(
+                cmd.as_str(),
+                "start" | "stop" | "restart" | "logs" | "status" | "uninstall"
+            ) =>
+        {
+            panel::manage(cmd, "")
+        }
+        [cmd, flag] if cmd == "uninstall" && flag == "--yes" => panel::manage(cmd, "--yes"),
         [cmd, cores] if cmd == "install-cores" => install("node", cores),
         [cmd] if cmd == "managed-action" => worker(),
         [cmd, key] if cmd == "run-managed" => run(key),

@@ -1,4 +1,4 @@
-import { endpoint } from "./network.js";
+import { endpoint, inboundName } from "./network.js";
 
 const $ = id => document.getElementById(id);
 function el(tag, text, className) {
@@ -15,8 +15,59 @@ function button(text, action) {
 }
 const role = (i, length) => i === 0 ? "入口" : i === length - 1 ? "落地" : "中转";
 
+function portHealth(node, port) {
+  const r = node.observation;
+  if (!r) return ["未采集", ""];
+  if (r.driver !== node.driver || r.desired_sha256 !== node.desired_sha256 || r.disk_sha256 !== node.desired_sha256) return ["配置待核对", "attention"];
+  const sample = r.listeners.find(l => l.port === port);
+  if (!sample) return ["缺少端口报告", ""];
+  return [sample.reachable ? "采集时可连接" : "采集时未连通", sample.reachable ? "reachable" : "attention"];
+}
+
+function drawMap(nodes, definition) {
+  const byName = new Map(nodes.map(n => [n.node, n]));
+  const paths = [];
+  function point(node, port, title, role, address) {
+    const [status, tone] = portHealth(node, port);
+    return { title, role, address, status, tone, time:node.observation?.observed_at };
+  }
+  for (const chain of definition.chains ?? []) {
+    paths.push([chain.name, chain.hops.map((h,i) => point(byName.get(h.node),h.port,h.node,
+      i === 0 ? "入口" : i === chain.hops.length - 1 ? "落地" : "中转",endpoint(h.host ?? h.listen,h.port)))]);
+  }
+  for (const base of definition.nodes) {
+    for (const inbound of base.inbounds) {
+      const name = inboundName(inbound);
+      const route = base.routes?.find(r => r.inbound === name);
+      const target = base.outbounds?.find(o => o.tag === route?.outbound);
+      paths.push([base.name+" / "+name,[
+        point(byName.get(base.name),inbound.port,base.name,"入口",endpoint(inbound.listen ?? "127.0.0.1",inbound.port)),
+        target ? {title:target.tag,role:"上游代理",address:endpoint(target.host,target.port),status:"未探测"}
+          : {title:"直连目标",role:"出口",address:"经 "+base.name+" 访问目标",status:"按声明转发"}
+      ]]);
+    }
+  }
+  const menu = $("map-path");
+  for (const [i,[name]] of paths.entries()) menu.add(new Option(name,i));
+  function show() {
+    const list = $("map-hops");
+    list.replaceChildren();
+    for (const p of paths[menu.selectedIndex][1]) {
+      const box = el("li");
+      const badge = el("small",p.status);
+      badge.className = "health "+(p.tone ?? "");
+      if (p.time) badge.textContent += " · "+new Date(p.time).toLocaleString();
+      box.append(el("small",p.role),el("b",p.title),el("code",p.address),badge);
+      list.append(box);
+    }
+  }
+  menu.onchange = show;
+  show();
+}
+
 export function manageChains({ definition, nodes, saveFleet, pageAction, nodeUrl, notify, publishChain }) {
   const chains = definition.chains ?? [];
+  drawMap(nodes, definition);
   const form = $("chain-form");
   let editing, hops;
 
@@ -94,13 +145,13 @@ export function manageChains({ definition, nodes, saveFleet, pageAction, nodeUrl
     $("chain-form-title").textContent = chain ? "编辑链路" : "新建链路";
     $("chain-error").textContent = "";
     form.hidden = false;
-    $("chain-list").hidden = true;
+    $("chain-browse").hidden = true;
     draw();
     $("chain-name").focus();
   }
   function close() {
     form.hidden = true;
-    $("chain-list").hidden = false;
+    $("chain-browse").hidden = false;
   }
   $("chain-add").onclick = () => {
     const next = nodes.find(n => !hops.some(h => h.node === n.node));

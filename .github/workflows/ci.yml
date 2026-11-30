@@ -31,6 +31,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install asyncssh==2.24.2
       - run: cargo build --release --locked
+      - run: python tests/panel_cli.py
       - run: python tests/panel_access.py
       - run: python tests/workspace_db.py
       - run: python tests/https_ingress.py

@@ -7,7 +7,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-pub(super) fn path() -> Result<PathBuf, String> {
+pub(crate) fn path() -> Result<PathBuf, String> {
     if let Some(path) = env::var_os("ZEFRA_DB_PATH") {
         if path.is_empty() {
             return Err("ZEFRA_DB_PATH 需要数据库文件路径".into());
