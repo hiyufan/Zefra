@@ -50,11 +50,23 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v4
         with:
           pattern: zefra-linux-*
           merge-multiple: true
           path: dist
+      - name: Pack and smoke-test both registry distributions
+        run: |
+          python3 packaging/pack.py dist dist
+          for tarball in dist/*.tgz; do
+            prefix=$(mktemp -d)
+            npm install --global --offline --ignore-scripts --prefix "$prefix" "$PWD/$tarball"
+            test "$("$prefix/bin/zefra" --version)" = "zefra ${GITHUB_REF_NAME#v}"
+          done
       - name: Publish both binaries together
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,5 +79,54 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
           fi
-          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber dist/zefra-linux-{x86_64,aarch64}
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber dist/zefra-linux-{x86_64,aarch64} dist/*.tgz
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+  packages:
+    needs: publish
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: github
+            name: '@hiyufan/zefra'
+            prefix: hiyufan-zefra
+            registry: https://npm.pkg.github.com
+          - channel: npm
+            name: zefra
+            prefix: zefra
+            registry: https://registry.npmjs.org
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: ${{ matrix.registry }}
+      - name: Publish the verified release tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ matrix.channel == 'github' && github.token || '' }}
+          PACKAGE: ${{ matrix.name }}
+          PREFIX: ${{ matrix.prefix }}
+          REGISTRY: ${{ matrix.registry }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          tarball="$PREFIX-$version.tgz"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "$tarball"
+          if [[ "$PACKAGE" == zefra ]]; then
+            status=$(curl --silent --show-error -o /dev/null -w '%{http_code}' "$REGISTRY/zefra")
+            if [[ "$status" == 404 ]]; then
+              echo "First publication requires an npm maintainer. Publish the zefra tarball from this Release, then configure trusted publishing." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            test "$status" = 200
+          fi
+          if integrity=$(npm view "$PACKAGE@$version" dist.integrity --registry="$REGISTRY" 2>/dev/null) && [[ -n "$integrity" ]]; then
+            test "$integrity" = "sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+          else
+            npm publish "./$tarball" --registry="$REGISTRY" --access public
+          fi

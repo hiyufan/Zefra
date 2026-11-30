@@ -1,0 +1,14 @@
+{
+  "name": "zefra",
+  "description": "Linux control panel for multi-hop Shoes, sing-box and Xray proxy chains",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiyufan/Zefra.git"
+  },
+  "homepage": "https://github.com/hiyufan/Zefra#readme",
+  "bin": { "zefra": "bin/zefra" },
+  "os": ["linux"],
+  "cpu": ["x64", "arm64"],
+  "files": ["bin/", "native/"],
+  "private": true
+}

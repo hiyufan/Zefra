@@ -21,7 +21,13 @@ CI 另设 Linux 集成任务，构建 release 后验证面板访问、SQLite 的
 
 1. 更新 `Cargo.toml` 的包版本（例如 `0.1.1`），运行 `cargo check` 更新 `Cargo.lock`，通过检查后一起提交。
 2. 向 GitHub 推送对应稳定标签（例如 `v0.1.1`）。[发布工作流](../.github/workflows/release.yml) 在 x86_64 和 ARM64 的 Linux runner 上构建 musl 二进制，并检查程序报告的版本与标签一致。
-3. 工作流把 `zefra-linux-x86_64` 和 `zefra-linux-aarch64` 上传到同一草稿 Release 后再发布。当仓库和稳定 Release 可公开读取时，已安装的面板即可检查到新版本。
+3. 工作流用两个构建产物打包并离线试装两份 npm 安装包，将两个二进制和两份 tarball 上传到同一草稿 Release 后发布。当仓库和稳定 Release 可公开读取时，已安装的面板即可检查到新版本。
+
+### 两个 npm 注册表
+
+GitHub Packages 使用 `@hiyufan/zefra`，由发布任务的 `GITHUB_TOKEN` 上传。在客户端运行 `npm config set @hiyufan:registry https://npm.pkg.github.com --location=user` 并使用有读取权限的账号登录该注册表。随后可用 `npm install -g @hiyufan/zefra` 安装。
+
+npmjs 使用 `zefra`。首次由维护者登录 npm，下载该次 GitHub Release 的 `zefra-<版本>.tgz`，运行 `npm publish ./zefra-<版本>.tgz --registry=https://registry.npmjs.org --access public`，并完成 npm 的账号验证。之后，在包设置的 **Trusted Publisher** 中指定 GitHub 用户 `hiyufan`、仓库 `Zefra`、工作流 `release.yml`，允许直接发布。后续标签使用 GitHub Actions 的 OIDC 授权。同版本重跑会核对注册表和 Release 中 tarball 的完整性摘要。[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 
 ## 模块边界
 

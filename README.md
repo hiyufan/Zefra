@@ -10,7 +10,17 @@
 
 ## 安装
 
-在 Linux 的项目源码目录中，用当前稳定版 Rust 构建。运行安装命令后，直接回车即可选用 Shoes。
+Linux x86_64 和 aarch64 可以直接使用 [GitHub Release](https://github.com/hiyufan/Zefra/releases) 里的独立二进制，或安装同一版本的 npm 包。npm 包内置两种架构的程序。
+
+| 渠道 | 命令 |
+| --- | --- |
+| npmjs | `npm install -g zefra` |
+| GitHub Packages | 将 `@hiyufan` 指向 `https://npm.pkg.github.com` 并登录后，运行 `npm install -g @hiyufan/zefra` |
+| GitHub Release 的 npm 安装包 | `npm install -g https://github.com/hiyufan/Zefra/releases/download/v0.1.0/zefra-0.1.0.tgz` |
+
+任选一个 npm 渠道安装后，运行 `zefra install`，直接回车即可选用 Shoes，然后运行 `~/.local/share/zefra/bin/zefra serve`。后续可用对应渠道的 `npm install -g <包名>@latest` 更新 CLI，再执行 `zefra install` 更新用户目录中的副本。
+
+要从源码构建，在项目目录中用当前稳定版 Rust 运行以下命令。
 
 ```sh
 cargo build --release --locked
